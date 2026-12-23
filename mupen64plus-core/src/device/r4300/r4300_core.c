@@ -490,6 +490,7 @@ void generic_jump_to(struct r4300_core* r4300, uint32_t address)
 /* XXX: not really a good interface but it gets the job done... */
 void savestates_load_set_pc(struct r4300_core* r4300, uint32_t pc)
 {
-    generic_jump_to(r4300, pc);
+    /* before the jump, for it to land in code decoded from the new memory */
     invalidate_r4300_cached_code(r4300, 0, 0);
+    generic_jump_to(r4300, pc);
 }
