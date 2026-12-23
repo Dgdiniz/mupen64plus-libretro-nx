@@ -1648,7 +1648,7 @@ int savestates_save_m64p(const struct device* dev, void *data)
     unsigned char outbuf[4];
     int i;
 
-    char queue[1024];
+    char queue[1024] = { 0 };
 
     struct savestate_work *save;
     char *curr;
