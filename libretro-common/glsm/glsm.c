@@ -2701,7 +2701,7 @@ void rglBlitFramebuffer(
    GLuint src_attachment;
    GLuint dst_attachment;
    const bool good_pointer = gl_state.framebuf[0].desired_location < MAX_FRAMEBUFFERS && gl_state.framebuf[1].desired_location < MAX_FRAMEBUFFERS;
-   const bool good_target = framebuffers[gl_state.framebuf[0].desired_location]->target == framebuffers[gl_state.framebuf[1].desired_location]->target;
+   const bool good_target = good_pointer && framebuffers[gl_state.framebuf[0].desired_location]->target == framebuffers[gl_state.framebuf[1].desired_location]->target;
    const bool sameSize = dstX1 - dstX0 == srcX1 - srcX0 && dstY1 - dstY0 == srcY1 - srcY0;
    if (sameSize && copy_image_support && good_pointer && good_target) {
       if (mask == GL_COLOR_BUFFER_BIT) {
