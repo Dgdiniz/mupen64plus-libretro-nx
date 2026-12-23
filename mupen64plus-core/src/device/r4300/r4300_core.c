@@ -313,6 +313,24 @@ uint32_t *fast_mem_access(struct r4300_core* r4300, uint32_t address)
     return mem_base_u32(r4300->mem->base, address);
 }
 
+/* The handlers of the RDRAM, called by name: nearly every access is one of
+ * its, and through a pointer the compiler can do nothing with it. */
+static osal_inline void r4300_mem_read32(const struct mem_handler* handler, uint32_t address, uint32_t* value)
+{
+    if (handler->read32 == read_rdram_dram)
+        read_rdram_dram(handler->opaque, address, value);
+    else
+        mem_read32(handler, address, value);
+}
+
+static osal_inline void r4300_mem_write32(const struct mem_handler* handler, uint32_t address, uint32_t value, uint32_t mask)
+{
+    if (handler->write32 == write_rdram_dram)
+        write_rdram_dram(handler->opaque, address, value, mask);
+    else
+        mem_write32(handler, address, value, mask);
+}
+
 /* Read aligned word from memory.
  * address may not be word-aligned for byte or hword accesses.
  * Alignment is taken care of when calling mem handler.
@@ -328,7 +346,7 @@ int r4300_read_aligned_word(struct r4300_core* r4300, uint32_t address, uint32_t
 
     address &= UINT32_C(0x1ffffffc);
 
-    mem_read32(mem_get_handler(r4300->mem, address), address & ~UINT32_C(3), value);
+    r4300_mem_read32(mem_get_handler(r4300->mem, address), address & ~UINT32_C(3), value);
 
     return 1;
 }
@@ -355,8 +373,8 @@ int r4300_read_aligned_dword(struct r4300_core* r4300, uint32_t address, uint64_
     address &= UINT32_C(0x1ffffffc);
 
     const struct mem_handler* handler = mem_get_handler(r4300->mem, address);
-    mem_read32(handler, address + 0, &w[0]);
-    mem_read32(handler, address + 4, &w[1]);
+    r4300_mem_read32(handler, address + 0, &w[0]);
+    r4300_mem_read32(handler, address + 4, &w[1]);
 
     *value = ((uint64_t)w[0] << 32) | w[1];
 
@@ -384,7 +402,7 @@ int r4300_write_aligned_word(struct r4300_core* r4300, uint32_t address, uint32_
 
     address &= UINT32_C(0x1ffffffc);
 
-    mem_write32(mem_get_handler(r4300->mem, address), address & ~UINT32_C(3), value, mask);
+    r4300_mem_write32(mem_get_handler(r4300->mem, address), address & ~UINT32_C(3), value, mask);
 
     return 1;
 }
@@ -415,8 +433,8 @@ int r4300_write_aligned_dword(struct r4300_core* r4300, uint32_t address, uint64
     address &= UINT32_C(0x1ffffffc);
 
     const struct mem_handler* handler = mem_get_handler(r4300->mem, address);
-    mem_write32(handler, address + 0, value >> 32,      mask >> 32);
-    mem_write32(handler, address + 4, (uint32_t) value, (uint32_t) mask      );
+    r4300_mem_write32(handler, address + 0, value >> 32,      mask >> 32);
+    r4300_mem_write32(handler, address + 4, (uint32_t) value, (uint32_t) mask      );
 
     return 1;
 }
