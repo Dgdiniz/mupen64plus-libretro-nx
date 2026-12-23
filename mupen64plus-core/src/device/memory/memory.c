@@ -247,6 +247,11 @@ void* init_mem_base(void)
     /* First try the full mem base alloc */
 #ifdef _WIN32
     mem_base = _aligned_malloc(MB_MAX_SIZE_FULL, MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT);
+#elif defined(EMSCRIPTEN)
+    /* A page's memory is one block that only grows: half a gigabyte of the
+     * console's addresses, nearly all of them empty, is more than a phone
+     * gives a page. */
+    mem_base = NULL;
 #else
 #ifdef HAVE_LIBNX
     if (!(mem_base = memalign(MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT, MB_MAX_SIZE_FULL)))
