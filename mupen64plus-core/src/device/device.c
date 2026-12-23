@@ -20,6 +20,7 @@
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include "device.h"
+#include "device_memory_map.h"
 
 #include <libretro_private.h>
 
@@ -84,109 +85,14 @@ static void get_pi_dma_handler(struct cart* cart, struct dd_controller* dd, uint
 #undef RW
 }
 
-void setup_retroarch_memory_map(const struct mem_mapping mappings[], size_t mappings_count, struct device* dev) {
-    // We allocate space for the number of mappings passed as arguments, and two additional slots since we map RDRAM and PIF as two separate mappings each.
-    // There will be a few unused slots at the end of the array, but they will just get ignored by Retroarch
-    struct retro_memory_descriptor descs[mappings_count + 2];
-
+static void publish_memory_map(const struct device* dev)
+{
+    struct retro_memory_descriptor descs[DEVICE_MEMORY_DESCRIPTORS_MAX];
     struct retro_memory_map retromap;
 
-    memset(descs, 0, sizeof(descs));
-
-    int mapped_regions_count = 0;
-
-    for (int i = 0; i < mappings_count; i++) {
-        const struct mem_mapping mapping = mappings[i];
-
-        if (mapping.type == M64P_MEM_RDRAM) {
-            // RDRAM is accessible cached, map to KSEG0 as well as KSEG1
-            // RDRAM sets its pointer after the mappings struct is created, so we need to get it from the dev struct
-            descs[mapped_regions_count].ptr = dev->rdram.dram;
-            descs[mapped_regions_count].start = R4300_KSEG0 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            descs[mapped_regions_count].select = 0x20000000;
-            descs[mapped_regions_count].disconnect = 0xC0000000;
-            mapped_regions_count++;
-
-            descs[mapped_regions_count].ptr = dev->rdram.dram;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-        else if (mapping.type == M64P_MEM_RSPMEM) {
-            // RSPMEM sets its pointer after the mappings struct is created, so we need to get it from the dev struct
-            descs[mapped_regions_count].ptr = dev->sp.mem;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-        else if (mapping.type == M64P_MEM_FLASHRAMSTAT) {
-            // Handle save data as a special case, can use two different pointers
-            if (dev->cart.use_flashram == -1) {
-                descs[mapped_regions_count].ptr = &dev->cart.sram;
-            }
-            else {
-                descs[mapped_regions_count].ptr = &dev->cart.flashram;
-            }
-
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-        else if (mapping.type == M64P_MEM_ROM) {
-            // Cart rom sets its pointer after the mappings struct is created, so we need to get it from the dev struct
-            descs[mapped_regions_count].ptr = dev->cart.cart_rom.rom;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-        else if (mapping.type == M64P_MEM_DDREG) {
-            // DD Regs sets its pointer after the mappings struct is created, so we need to get it from the dev struct
-            descs[mapped_regions_count].ptr = dev->dd.regs;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-        else if (mapping.type == M64P_MEM_DDROM) {
-            // DD rom sets its pointer after the mappings struct is created, so we need to get it from the dev struct
-            descs[mapped_regions_count].ptr = (void*)dev->dd.rom;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-        else if (mapping.type == M64P_MEM_PIF) {
-            // Map PIF as two regions to allow making the PIF ROM read only
-            descs[mapped_regions_count].ptr = dev->pif.base;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = PIF_ROM_SIZE;
-            descs[mapped_regions_count].flags = RETRO_MEMDESC_CONST;
-            mapped_regions_count++;
-
-            descs[mapped_regions_count].ptr = dev->pif.ram;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin + PIF_ROM_SIZE;
-            descs[mapped_regions_count].len = PIF_RAM_SIZE;
-            descs[mapped_regions_count].flags = 0;
-            mapped_regions_count++;
-        }
-        else if (mapping.retroarch_mapping.ptr != NULL) {
-            // Map memory regions that don't need special handling
-            descs[mapped_regions_count].ptr = mapping.retroarch_mapping.ptr;
-            descs[mapped_regions_count].start = R4300_KSEG1 | mapping.begin;
-            descs[mapped_regions_count].len = mapping.retroarch_mapping.len;
-            descs[mapped_regions_count].flags = mapping.retroarch_mapping.flags;
-            mapped_regions_count++;
-        }
-    }
-
     retromap.descriptors = descs;
-    retromap.num_descriptors = mapped_regions_count;
+    retromap.num_descriptors = (unsigned)device_memory_descriptors(dev, descs,
+                                   DEVICE_MEMORY_DESCRIPTORS_MAX);
 
     environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, &retromap);
 }
@@ -335,7 +241,7 @@ void init_device(struct device* dev,
             (const uint8_t*)dev->rdram.dram,
             sram_storage, isram_storage);
 
-    setup_retroarch_memory_map(mappings, ARRAY_SIZE(mappings), dev);
+    publish_memory_map(dev);
 }
 
 void poweron_device(struct device* dev)
