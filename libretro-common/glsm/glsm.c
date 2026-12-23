@@ -267,7 +267,11 @@ struct retro_hw_render_callback hw_render;
 static struct gl_cached_state gl_state;
 
 static bool copy_image_support = 0;
-static struct gl_program_uniforms program_uniforms[MAX_UNIFORMS][MAX_UNIFORMS];
+/* The values each program's uniforms last got: a row for each program, made
+ * when the program is. GL picks the names, and they can be high: WebGL's
+ * layer numbers all of the context's objects in one sequence. */
+static struct gl_program_uniforms **program_uniforms;
+static GLuint program_uniforms_size;
 static struct gl_framebuffers* framebuffers[MAX_FRAMEBUFFERS];
 
 static GLenum active_texture;
@@ -1654,6 +1658,15 @@ void rglCompileShader(GLuint shader)
    glCompileShader(shader);
 }
 
+static void free_program_uniforms(GLuint program)
+{
+   if (program < program_uniforms_size && program_uniforms[program])
+   {
+      free(program_uniforms[program] - 1);
+      program_uniforms[program] = NULL;
+   }
+}
+
 /*
  * Category: Shaders
  *
@@ -1666,9 +1679,17 @@ GLuint rglCreateProgram(void)
    log_cb(RETRO_LOG_INFO, "glCreateProgram.\n");
 #endif
    GLuint temp = glCreateProgram();
-   int i;
-   for (i = 0; i < MAX_UNIFORMS; ++i)
-      memset(&program_uniforms[temp][i], 0, sizeof(struct gl_program_uniforms));
+   if (temp >= program_uniforms_size)
+   {
+      GLuint size      = temp + MAX_UNIFORMS;
+      program_uniforms = (struct gl_program_uniforms**)realloc(program_uniforms, size * sizeof(*program_uniforms));
+      memset(program_uniforms + program_uniforms_size, 0, (size - program_uniforms_size) * sizeof(*program_uniforms));
+      program_uniforms_size = size;
+   }
+   free_program_uniforms(temp);
+   /* The slot before the first is for location -1, a uniform the program
+    * does not have. */
+   program_uniforms[temp] = (struct gl_program_uniforms*)calloc(MAX_UNIFORMS + 1, sizeof(struct gl_program_uniforms)) + 1;
    return temp;
 }
 
@@ -1894,7 +1915,10 @@ void rglDeleteProgram(GLuint program)
    log_cb(RETRO_LOG_INFO, "glDeleteProgram.\n");
 #endif
    if (!resetting_context)
+   {
       glDeleteProgram(program);
+      free_program_uniforms(program);
+   }
 }
 
 /*
