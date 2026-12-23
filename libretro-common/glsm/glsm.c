@@ -2559,7 +2559,7 @@ GLboolean rglUnmapBuffer( 	GLenum target)
 #ifdef GLSM_DEBUG
    log_cb(RETRO_LOG_INFO, "glUnmapBuffer.\n");
 #endif
-#if defined(HAVE_OPENGLES)
+#if defined(HAVE_OPENGLES) && !defined(HAVE_OPENGLES3)
    return glUnmapBufferOES(target);
 #else
    return glUnmapBuffer(target);
