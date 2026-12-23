@@ -2228,7 +2228,7 @@ bool retro_unserialize(const void *data, size_t size)
       glsm_ctl(GLSM_CTL_STATE_UNBIND, NULL);
    }
 
-   return true;
+   return !!retro_savestate_result;
 }
 
 //Needed to be able to detach controllers for Lylat Wars multiplayer
