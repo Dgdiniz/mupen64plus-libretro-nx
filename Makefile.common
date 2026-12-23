@@ -465,7 +465,13 @@ ifneq (,$(findstring win,$(platform)))
 	INCFLAGS += -I$(RSPDIR_PARALLEL)/win32/mman
 endif
 
-SOURCES_C += $(LIBRETRO_COMM_DIR)/libco/libco.c
+# Without libco the game has no stack of its own: retro_run runs it up to the
+# end of a frame and returns.
+ifeq ($(NO_LIBCO),1)
+	COREFLAGS += -DNO_LIBCO
+else
+	SOURCES_C += $(LIBRETRO_COMM_DIR)/libco/libco.c
+endif
 
 ifeq ($(platform), $(filter $(platform), rpi3 rpi4 libnx jetson-xavier))
 	SOURCES_CXX += $(VIDEODIR_GLIDEN64)/src/CRC32_ARMV8.cpp

@@ -8,10 +8,12 @@ extern "C" {
 	extern void context_reset();
 	bool threaded_gl_safe_shutdown = false;
 
+#ifndef NO_LIBCO
 	void gln64_thr_gl_invoke_command_loop()
 	{
 		opengl::FunctionWrapper::commandLoop();
 	}
+#endif
 }
 
 namespace opengl {
@@ -70,6 +72,7 @@ namespace opengl {
 #endif
 	}
 
+#ifndef NO_LIBCO
 	void FunctionWrapper::commandLoop()
 	{
 		bool timeToShutdown = false;
@@ -99,6 +102,7 @@ namespace opengl {
 		threaded_gl_safe_shutdown = true;
 		co_switch(retro_thread);
 	}
+#endif
 
 #if defined(GL_DEBUG) && defined(GL_PROFILE)
 	void FunctionWrapper::logProfilingData()

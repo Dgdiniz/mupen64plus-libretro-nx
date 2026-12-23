@@ -1373,19 +1373,21 @@ m64p_error main_run(void)
     int32_t si_dma_duration;
     int32_t no_compiled_jump;
     int32_t randomize_interrupt;
-    struct file_storage eep;
-    struct file_storage fla;
-    struct file_storage sra;
+    /* static: the device keeps pointers to these, and with NO_LIBCO it lives
+     * on after this call */
+    static struct file_storage eep;
+    static struct file_storage fla;
+    static struct file_storage sra;
     size_t dd_rom_size;
-    struct dd_disk dd_disk;
+    static struct dd_disk dd_disk;
     m64p_error failure_rval;
-    struct audio_out_backend_interface audio_out_backend_libretro;
+    static struct audio_out_backend_interface audio_out_backend_libretro;
 
-    int control_ids[GAME_CONTROLLERS_COUNT];
-    struct controller_input_compat cin_compats[GAME_CONTROLLERS_COUNT];
+    static int control_ids[GAME_CONTROLLERS_COUNT];
+    static struct controller_input_compat cin_compats[GAME_CONTROLLERS_COUNT];
 
-    struct file_storage mpk_storages[GAME_CONTROLLERS_COUNT];
-    struct file_storage mpk;
+    static struct file_storage mpk_storages[GAME_CONTROLLERS_COUNT];
+    static struct file_storage mpk;
 
     void* gbcam_backend;
     const struct video_capture_backend_interface* igbcam_backend;
@@ -1393,6 +1395,12 @@ m64p_error main_run(void)
     /* XXX: select type of flashram from db */
     uint32_t flashram_type = MX29L1100_ID;
     
+#ifdef NO_LIBCO
+    /* Called again for each frame after the first */
+    if (g_EmulatorRunning)
+        goto run;
+#endif
+
     emumode = r4300_emumode;
     randomize_interrupt = 0; // We don't want this right now
     no_compiled_jump = 0;
@@ -1728,7 +1736,16 @@ m64p_error main_run(void)
     poweron_device(&g_dev);
     pif_bootrom_hle_execute(&g_dev.r4300);
 
+#ifdef NO_LIBCO
+run:
+#endif
     run_device(&g_dev);
+
+#ifdef NO_LIBCO
+    /* The end of a frame, not of the game */
+    if (*r4300_stop(&g_dev.r4300) == R4300_STOP_FRAME)
+        return M64ERR_SUCCESS;
+#endif
 
     /* release gb_carts */
     for(i = 0; i < GAME_CONTROLLERS_COUNT; ++i) {
@@ -1762,6 +1779,7 @@ m64p_error main_run(void)
     g_EmulatorRunning = 0;
     StateChanged(M64CORE_EMU_STATE, M64EMU_STOPPED);
 
+#ifndef NO_LIBCO
     /**
      * Actually never returns.
      * Jump back to frontend for deinit
@@ -1773,6 +1791,7 @@ m64p_error main_run(void)
     {
         co_switch(retro_thread);
     }
+#endif
 
     return M64ERR_SUCCESS;
 

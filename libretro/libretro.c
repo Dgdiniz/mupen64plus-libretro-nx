@@ -114,8 +114,10 @@ struct retro_rumble_interface rumble;
 
 save_memory_data saved_memory;
 
+#ifndef NO_LIBCO
 static cothread_t game_thread;
 cothread_t retro_thread;
+#endif
 
 int astick_deadzone;
 int astick_sensitivity;
@@ -724,8 +726,10 @@ void retro_init(void)
     {
         initializing = true;
 
+#ifndef NO_LIBCO
         retro_thread = co_active();
         game_thread = co_create(65536 * sizeof(void*) * 16, (void (*)(void))EmuThreadFunction);
+#endif
     }
 
     m64p_error ret = CoreStartup(FRONTEND_API_VERSION, ".", ".", NULL, n64DebugCallback, 0, n64StateCallback);
@@ -741,7 +745,11 @@ void retro_deinit(void)
        if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
        {
            CoreDoCommand(M64CMD_STOP, 0, NULL);
+#ifdef NO_LIBCO
+           CoreDoCommand(M64CMD_ADVANCE_FRAME, 0, NULL); /* Let the core finish */
+#else
            co_switch(game_thread); /* Let the core thread finish */
+#endif
            CoreDoCommand(M64CMD_ROM_CLOSE, 0, NULL);
        }
     }
@@ -1018,12 +1026,14 @@ static void update_variables(bool startup)
        }
 #endif
 
+#ifndef NO_LIBCO
        var.key = CORE_NAME "-ThreadedRenderer";
        var.value = NULL;
        if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
        {
           EnableThreadedRenderer = !strcmp(var.value, "True") ? 1 : 0;
        }
+#endif
 	    
        if(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer)
        {
@@ -1952,12 +1962,14 @@ bool retro_load_game(const struct retro_game_info *game)
 
     update_variables(true);
 
+#ifndef NO_LIBCO
     if(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer)
     {
        initializing = true;
        retro_thread = co_active();
        game_thread = co_create(65536 * sizeof(void*) * 16, gln64_thr_gl_invoke_command_loop);
     }
+#endif
 
     init_audio_libretro(audio_buffer_size);
 
@@ -2009,6 +2021,7 @@ bool retro_load_game(const struct retro_game_info *game)
 
 void retro_unload_game(void)
 {
+#ifndef NO_LIBCO
     if(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer)
     {
        environ_clear_thread_waits_cb(1, NULL);
@@ -2032,6 +2045,7 @@ void retro_unload_game(void)
 
        CoreDoCommand(M64CMD_ROM_CLOSE, 0, NULL);
     }
+#endif
 
     cleanup_global_paths();
     
@@ -2064,7 +2078,14 @@ void retro_run (void)
        glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
     }
 
+#ifdef NO_LIBCO
+    if (initializing)
+       EmuThreadFunction(NULL);
+    else
+       CoreDoCommand(M64CMD_ADVANCE_FRAME, 0, NULL);
+#else
     co_switch(game_thread);
+#endif
 
     if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
     {
@@ -2155,10 +2176,15 @@ bool retro_serialize(void *data, size_t size)
       glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
    }
 
+#ifdef NO_LIBCO
+   // Between two calls of retro_run the game stands between two instructions
+   savestates_save();
+#else
    while (!retro_savestate_complete)
    {
       co_switch(game_thread);
    }
+#endif
 
    if (current_rdp_type == RDP_PLUGIN_GLIDEN64)
    {
@@ -2188,10 +2214,14 @@ bool retro_unserialize(const void *data, size_t size)
       glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
    }
 
+#ifdef NO_LIBCO
+   savestates_load();
+#else
    while (!retro_savestate_complete)
    {
       co_switch(game_thread);
    }
+#endif
 
    if (current_rdp_type == RDP_PLUGIN_GLIDEN64)
    {
@@ -2279,10 +2309,18 @@ void retro_cheat_set(unsigned index, bool enabled, const char* codeLine)
 
 void retro_return(void)
 {
+#ifdef NO_LIBCO
+    int* stop = r4300_stop(&g_dev.r4300);
+
+    // The r4300 leaves its loop when it is done with the current instruction
+    if (!*stop)
+       *stop = R4300_STOP_FRAME;
+#else
     if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
     {
        co_switch(retro_thread);
     }
+#endif
 }
 
 uint32_t get_retro_screen_width()

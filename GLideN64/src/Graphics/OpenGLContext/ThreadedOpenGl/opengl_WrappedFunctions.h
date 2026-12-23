@@ -5283,10 +5283,12 @@ public:
 		::CoreVideo_GL_SwapBuffers();
 #else
 		libretro_swap_buffer = true;
+#ifndef NO_LIBCO
 		if(EnableThreadedRenderer)
 		{
 			co_switch(retro_thread);
 		}
+#endif
 		m_swapBuffersCallback();
 #endif
 	}

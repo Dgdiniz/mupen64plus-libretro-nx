@@ -218,6 +218,8 @@ struct r4300_core
 void init_r4300(struct r4300_core* r4300, struct memory* mem, struct mi_controller* mi, struct rdram* rdram, const struct interrupt_handler* interrupt_handlers, unsigned int emumode, unsigned int count_per_op, unsigned int count_per_op_denom_pot, int no_compiled_jump, int randomize_interrupt, uint32_t start_address);
 void poweron_r4300(struct r4300_core* r4300);
 
+/* Runs until the stop flag is set. When that was R4300_STOP_FRAME, the next
+ * call goes on from there (interpreters only). */
 void run_r4300(struct r4300_core* r4300);
 
 int64_t* r4300_regs(struct r4300_core* r4300);
@@ -226,6 +228,9 @@ int64_t* r4300_mult_lo(struct r4300_core* r4300);
 unsigned int* r4300_llbit(struct r4300_core* r4300);
 uint32_t* r4300_pc(struct r4300_core* r4300);
 struct precomp_instr** r4300_pc_struct(struct r4300_core* r4300);
+/* 0 while running, R4300_STOP_FRAME to leave run_r4300 at the end of a frame,
+ * 1 to end the run */
+#define R4300_STOP_FRAME 2
 int* r4300_stop(struct r4300_core* r4300);
 
 unsigned int get_r4300_emumode(struct r4300_core* r4300);

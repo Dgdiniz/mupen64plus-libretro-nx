@@ -220,7 +220,8 @@ EXPORT m64p_error CALL CoreDoCommand(m64p_command Command, int ParamInt, void *P
         case M64CMD_EXECUTE:
             if (g_EmulatorRunning || (!l_ROMOpen && !l_DiskOpen))
                 return M64ERR_INVALID_STATE;
-            /* the main_run() function will not return until the player has quit the game */
+            /* the main_run() function will not return until the player has quit the game
+             * (with NO_LIBCO, until the first frame has ended) */
             rval = main_run();
             return rval;
         case M64CMD_STOP:
@@ -284,7 +285,11 @@ EXPORT m64p_error CALL CoreDoCommand(m64p_command Command, int ParamInt, void *P
         case M64CMD_ADVANCE_FRAME:
             if (!g_EmulatorRunning)
                 return M64ERR_INVALID_STATE;
+#ifdef NO_LIBCO
+            return main_run();
+#else
             return M64ERR_SUCCESS;
+#endif
         case M64CMD_NETPLAY_INIT:
             if (ParamInt < 1 || ParamPtr == NULL)
                 return M64ERR_INPUT_INVALID;

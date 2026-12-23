@@ -545,6 +545,7 @@ else ifeq ($(platform), emscripten)
    TARGET := $(TARGET_NAME)_libretro_emscripten.bc
    GLES3 := 1
    STATIC_LINKING := 1
+   NO_LIBCO := 1
    WITH_DYNAREC :=
    # WebAssembly objects have no common symbols: under the -fcommon every C
    # file gets below, a global defined without a value (all of glsym's

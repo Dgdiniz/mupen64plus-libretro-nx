@@ -133,7 +133,12 @@ void run_r4300(struct r4300_core* r4300)
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_OFF);
 #endif
 
-    *r4300_stop(r4300) = 0;
+    /* Powering on clears the program counter: when there is one, the last
+     * call ended with a frame and this one goes on from there. */
+    const int starting = (*r4300_pc_struct(r4300) == NULL);
+
+    if (starting || *r4300_stop(r4300) == R4300_STOP_FRAME)
+        *r4300_stop(r4300) = 0;
     g_rom_pause = 0;
 
     /* clear instruction counters */
@@ -143,8 +148,14 @@ void run_r4300(struct r4300_core* r4300)
 
     if (r4300->emumode == EMUMODE_PURE_INTERPRETER)
     {
-        DebugMessage(M64MSG_INFO, "Starting R4300 emulator: Pure Interpreter");
-        r4300->emumode = EMUMODE_PURE_INTERPRETER;
+        if (starting)
+        {
+            DebugMessage(M64MSG_INFO, "Starting R4300 emulator: Pure Interpreter");
+            r4300->emumode = EMUMODE_PURE_INTERPRETER;
+            *r4300_pc_struct(r4300) = &r4300->interp_PC;
+            *r4300_pc(r4300) = r4300->cp0.last_addr = r4300->start_address;
+        }
+
         run_pure_interpreter(r4300);
     }
 #if defined(DYNAREC)
@@ -177,31 +188,36 @@ void run_r4300(struct r4300_core* r4300)
 #endif
     else /* if (r4300->emumode == EMUMODE_INTERPRETER) */
     {
-        DebugMessage(M64MSG_INFO, "Starting R4300 emulator: Cached Interpreter");
-        r4300->emumode = EMUMODE_INTERPRETER;
-        r4300->cached_interp.fin_block = cached_interp_FIN_BLOCK;
-        r4300->cached_interp.not_compiled = cached_interp_NOTCOMPILED;
-        r4300->cached_interp.not_compiled2 = cached_interp_NOTCOMPILED2;
-        r4300->cached_interp.init_block = cached_interp_init_block;
-        r4300->cached_interp.free_block = cached_interp_free_block;
-        r4300->cached_interp.recompile_block = cached_interp_recompile_block;
+        if (starting)
+        {
+            DebugMessage(M64MSG_INFO, "Starting R4300 emulator: Cached Interpreter");
+            r4300->emumode = EMUMODE_INTERPRETER;
+            r4300->cached_interp.fin_block = cached_interp_FIN_BLOCK;
+            r4300->cached_interp.not_compiled = cached_interp_NOTCOMPILED;
+            r4300->cached_interp.not_compiled2 = cached_interp_NOTCOMPILED2;
+            r4300->cached_interp.init_block = cached_interp_init_block;
+            r4300->cached_interp.free_block = cached_interp_free_block;
+            r4300->cached_interp.recompile_block = cached_interp_recompile_block;
 
-        init_blocks(&r4300->cached_interp);
-        cached_interpreter_jump_to(r4300, r4300->start_address);
+            init_blocks(&r4300->cached_interp);
+            cached_interpreter_jump_to(r4300, r4300->start_address);
 
-        /* Prevent segfault on failed cached_interpreter_jump_to */
-        if (!r4300->cached_interp.actual->block) {
-            return;
+            /* Prevent segfault on failed cached_interpreter_jump_to */
+            if (!r4300->cached_interp.actual->block) {
+                return;
+            }
+
+            r4300->cp0.last_addr = *r4300_pc(r4300);
         }
-
-        r4300->cp0.last_addr = *r4300_pc(r4300);
 
         run_cached_interpreter(r4300);
 
-        free_blocks(&r4300->cached_interp);
+        if (*r4300_stop(r4300) != R4300_STOP_FRAME)
+            free_blocks(&r4300->cached_interp);
     }
 
-    DebugMessage(M64MSG_INFO, "R4300 emulator finished.");
+    if (*r4300_stop(r4300) != R4300_STOP_FRAME)
+        DebugMessage(M64MSG_INFO, "R4300 emulator finished.");
 
     /* print instruction counts */
 #if defined(COUNT_INSTR)

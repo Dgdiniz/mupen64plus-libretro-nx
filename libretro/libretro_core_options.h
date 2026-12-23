@@ -174,6 +174,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "0"
     },
+#ifndef NO_LIBCO
     {
         CORE_NAME "-ThreadedRenderer",
         "Threaded Renderer",
@@ -188,6 +189,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "False"
     },
+#endif
     {
         CORE_NAME "-BilinearMode",
         "Bilinear filtering mode",
