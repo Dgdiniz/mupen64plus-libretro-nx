@@ -437,6 +437,8 @@ load_fail:
     return false;
 }
 
+static void* EmuThreadFunction(void* param);
+
 static void emu_step_initialize(void)
 {
     if (emu_initialized)
@@ -445,6 +447,18 @@ static void emu_step_initialize(void)
     emu_initialized = true;
 
     plugin_connect_all();
+
+#ifdef NO_LIBCO
+    // Power the machine on, up to its first instruction: a state can be saved
+    // or loaded from here on, before the first retro_run
+    if (current_rdp_type == RDP_PLUGIN_GLIDEN64)
+       glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
+
+    EmuThreadFunction(NULL);
+
+    if (current_rdp_type == RDP_PLUGIN_GLIDEN64)
+       glsm_ctl(GLSM_CTL_STATE_UNBIND, NULL);
+#endif
 }
 
 static void* EmuThreadFunction(void* param)
@@ -2079,10 +2093,7 @@ void retro_run (void)
     }
 
 #ifdef NO_LIBCO
-    if (initializing)
-       EmuThreadFunction(NULL);
-    else
-       CoreDoCommand(M64CMD_ADVANCE_FRAME, 0, NULL);
+    CoreDoCommand(M64CMD_ADVANCE_FRAME, 0, NULL);
 #else
     co_switch(game_thread);
 #endif

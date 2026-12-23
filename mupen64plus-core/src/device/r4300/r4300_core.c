@@ -133,11 +133,17 @@ void run_r4300(struct r4300_core* r4300)
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_OFF);
 #endif
 
-    /* Powering on clears the program counter: when there is one, the last
-     * call ended with a frame and this one goes on from there. */
+    /* Powering on clears the program counter: when there is one, this call
+     * goes on from where the last one ended. */
     const int starting = (*r4300_pc_struct(r4300) == NULL);
 
-    if (starting || *r4300_stop(r4300) == R4300_STOP_FRAME)
+#ifdef NO_LIBCO
+    /* The first call ends before the first instruction, as if at the end of
+     * a frame */
+    if (starting)
+        *r4300_stop(r4300) = R4300_STOP_FRAME;
+    else if (*r4300_stop(r4300) == R4300_STOP_FRAME)
+#endif
         *r4300_stop(r4300) = 0;
     g_rom_pause = 0;
 

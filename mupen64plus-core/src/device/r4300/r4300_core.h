@@ -219,7 +219,8 @@ void init_r4300(struct r4300_core* r4300, struct memory* mem, struct mi_controll
 void poweron_r4300(struct r4300_core* r4300);
 
 /* Runs until the stop flag is set. When that was R4300_STOP_FRAME, the next
- * call goes on from there (interpreters only). */
+ * call goes on from there (interpreters only). With NO_LIBCO the first call
+ * after powering on ends before the first instruction. */
 void run_r4300(struct r4300_core* r4300);
 
 int64_t* r4300_regs(struct r4300_core* r4300);

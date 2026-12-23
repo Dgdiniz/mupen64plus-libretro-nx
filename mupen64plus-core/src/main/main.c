@@ -1396,7 +1396,7 @@ m64p_error main_run(void)
     uint32_t flashram_type = MX29L1100_ID;
     
 #ifdef NO_LIBCO
-    /* Called again for each frame after the first */
+    /* The first call powers the machine on; each one after it runs a frame */
     if (g_EmulatorRunning)
         goto run;
 #endif
@@ -1742,7 +1742,7 @@ run:
     run_device(&g_dev);
 
 #ifdef NO_LIBCO
-    /* The end of a frame, not of the game */
+    /* Powered on, or at the end of a frame: not the end of the game */
     if (*r4300_stop(&g_dev.r4300) == R4300_STOP_FRAME)
         return M64ERR_SUCCESS;
 #endif

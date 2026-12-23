@@ -221,7 +221,8 @@ EXPORT m64p_error CALL CoreDoCommand(m64p_command Command, int ParamInt, void *P
             if (g_EmulatorRunning || (!l_ROMOpen && !l_DiskOpen))
                 return M64ERR_INVALID_STATE;
             /* the main_run() function will not return until the player has quit the game
-             * (with NO_LIBCO, until the first frame has ended) */
+             * (with NO_LIBCO it returns with the machine powered on, and each
+             * M64CMD_ADVANCE_FRAME runs a frame) */
             rval = main_run();
             return rval;
         case M64CMD_STOP:
