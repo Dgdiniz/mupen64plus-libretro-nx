@@ -543,9 +543,13 @@ else ifneq (,$(findstring android,$(platform)))
 # emscripten
 else ifeq ($(platform), emscripten)
    TARGET := $(TARGET_NAME)_libretro_emscripten.bc
-   GLES := 1
+   GLES3 := 1
+   STATIC_LINKING := 1
    WITH_DYNAREC :=
-   CPUFLAGS += -DEMSCRIPTEN -DNO_ASM -s USE_ZLIB=1
+   # WebAssembly objects have no common symbols: under the -fcommon every C
+   # file gets below, a global defined without a value (all of glsym's
+   # pointers) is left out of its object and never found by the linker.
+   CPUFLAGS += -DEMSCRIPTEN -DNO_ASM -fno-common
    PLATCFLAGS += \
       -Dsinc_resampler=glupen_sinc_resampler \
       -DCC_resampler=glupen_CC_resampler \
