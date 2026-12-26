@@ -2072,10 +2072,22 @@ void retro_unload_game(void)
     retro_savestate_complete = false;
 }
 
+/* The frontend was given the main memory since the last frame, and may have
+ * written over code the game has already run. The interpreter keeps that code
+ * decoded, and the console's own writes tell it what to decode again; a write
+ * made through a pointer does not. */
+static bool rdram_given = false;
+
 void retro_run (void)
 {
     libretro_swap_buffer = false;
     static bool updated = false;
+
+    if (rdram_given)
+    {
+       rdram_given = false;
+       invalidate_r4300_cached_code(&g_dev.r4300, 0, 0);
+    }
 
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
        update_variables(false);
@@ -2143,7 +2155,9 @@ void *retro_get_memory_data(unsigned type)
 {
     switch (type)
     {
-        case RETRO_MEMORY_SYSTEM_RAM: return g_dev.rdram.dram;
+        case RETRO_MEMORY_SYSTEM_RAM:
+            rdram_given = true;
+            return g_dev.rdram.dram;
         case RETRO_MEMORY_TRANSFERPAK:
         case RETRO_MEMORY_DD:
         case RETRO_MEMORY_SAVE_RAM:   return &saved_memory;
