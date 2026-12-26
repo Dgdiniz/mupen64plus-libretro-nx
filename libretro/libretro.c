@@ -1289,6 +1289,7 @@ static void update_variables(bool startup)
              txEnhancementMode = 7;
           else if (!strcmp(var.value, "HQ4X"))
              txEnhancementMode = 8;
+#ifndef NO_XBRZ
           else if (!strcmp(var.value, "2xBRZ"))
              txEnhancementMode = 9;
           else if (!strcmp(var.value, "3xBRZ"))
@@ -1299,6 +1300,7 @@ static void update_variables(bool startup)
              txEnhancementMode = 12;
           else if (!strcmp(var.value, "6xBRZ"))
              txEnhancementMode = 13;
+#endif
           else
              txEnhancementMode = 0;
        }

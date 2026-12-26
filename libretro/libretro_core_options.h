@@ -902,11 +902,13 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             {"LQ2X", NULL},
             {"LQ2XS", NULL},
             {"HQ4X", NULL},
+#ifndef NO_XBRZ
             {"2xBRZ", NULL},
             {"3xBRZ", NULL},
             {"4xBRZ", NULL},
             {"5xBRZ", NULL},
             {"6xBRZ", NULL},
+#endif
             { NULL, NULL },
         },
         "None"

@@ -372,12 +372,21 @@ SOURCES_CXX   += \
 	$(ROOT_DIR)/custom/GLideN64/mupenplus/CommonAPIImpl_mupenplus.cpp							  \
 	$(VIDEODIR_GLIDEN64)/src/Log.cpp
 
+# The xBRZ texture filter is under the GNU GPL version 3, and GLideN64 under
+# version 2: a build that is handed out leaves it out with HAVE_XBRZ=0.
+HAVE_XBRZ ?= 1
+ifeq ($(HAVE_XBRZ), 1)
+SOURCES_CXX   += $(VIDEODIR_GLIDEN64)/src/GLideNHQ/TextureFilters_xbrz.cpp
+else
+CFLAGS        += -DNO_XBRZ
+CXXFLAGS      += -DNO_XBRZ
+endif
+
 SOURCES_CXX   += \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TextureFilters.cpp \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TextureFilters_2xsai.cpp \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TextureFilters_hq2x.cpp \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TextureFilters_hq4x.cpp \
-	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TextureFilters_xbrz.cpp \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TxCache.cpp \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TxDbg.cpp \
 	$(VIDEODIR_GLIDEN64)/src/GLideNHQ/TxFilter.cpp \

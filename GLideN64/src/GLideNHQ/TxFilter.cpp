@@ -233,6 +233,7 @@ TxFilter::filter(uint8 *src, int srcwidth, int srcheight, ColorFormat srcformat,
 					num_filters++;
 				}
 			break;
+#ifndef NO_XBRZ
 			case BRZ3X_ENHANCEMENT:
 				xbrz::init();
 				if (srcwidth  <= (_maxwidth / 3) && srcheight <= (_maxheight / 3)) {
@@ -282,6 +283,7 @@ TxFilter::filter(uint8 *src, int srcwidth, int srcheight, ColorFormat srcformat,
 					num_filters++;
 				}
 				break;
+#endif
 			default:
 				if (srcwidth  <= (_maxwidth >> 1) && srcheight <= (_maxheight >> 1)) {
 					filter |= enhancement;
